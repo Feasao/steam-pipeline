@@ -320,8 +320,7 @@ dbt runs with `dbt deps && dbt build --exclude-resource-type unit_test`. Since t
 `dbt build` already skips everything downstream of a failed test while finishing the unrelated
 models, `dbt retry` reruns only what failed, so something like [Cosmos](https://github.com/astronomer/astronomer-cosmos) for example would not be that useful.
 
-The DAG writes dbt artifacts to `target_airflow/` and `logs_airflow/`,because while developing locally across Linux and Windows they can corrupt each other's partial-parse cache if they share a `target/` folder.
-
+The DAG writes dbt artifacts to `target_airflow/` and `logs_airflow/`, because while developing locally across Linux and Windows they can corrupt each other's partial-parse cache if they share a `target/` folder.
 
 ### Alerts
 
@@ -484,6 +483,9 @@ flowchart LR
         SC[(silver.charts<br/>explode)]
         GP[(gold.fct_price_history<br/>SCD2)]
         SP --> GP
+        GI[(gold.insights_*<br/>3 tables)]
+        DASH[Dashboard]
+        SP --> GI --> DASH
         V --> AL
         AL --> BP --> PV --> SP
         AL --> BC --> SC
@@ -546,6 +548,7 @@ and the runs are triggered by the Airflow DAG, see [Orchestration](#orchestratio
 | `charts`             | `03_charts`              |                 |
 | `silver_prices`      | `04a_silver_prices`      | `bronze_prices` |
 | `gold_price_history` | `05_gold_price_history`  | `silver_prices` |
+| `insights`           | `06_insights`            | `silver_prices` |
 
 Every notebook is idempotent. It has run from Airflow every day with the rest of the pipeline
 and a daily run takes about 2 minutes.
@@ -555,6 +558,10 @@ and a daily run takes about 2 minutes.
 The job is in `databricks/databricks.yml` and deployed with the Databricks CLI.  
 `dev` is a separate `[dev <user>]` copy of the job for testing, `prod` is the real job. It has a 2-hour timeout and it emails when a run takes over 20 minutes. The normal time for a run is approx. 2 minutes as of November 2026.  
 The email is a bundle variable passed at deploy time and the host comes from the environment.
+
+The insights dashboard is in the bundle too (`resources/insights.dashboard.yml` and
+`dashboards/insights.lvdash.json`). A change made in the UI has to be exported again with `bundle generate dashboard`,
+so that the next deploy does not undo it.
 
 ### BigQuery vs Databricks
 
@@ -642,6 +649,68 @@ the base game during it, and after the sale FlatOut 2, Marvel's Midnight Suns, C
 GTA V Enhanced switched to a discounted edition or bundle. FlatOut 2, for example, seemed to go
 from $9.99 to $39.99, but the store still sold the game at $9.99, the $39.99 was the FlatOut
 Complete Pack at 80% off.
+
+### Insights dashboard
+
+Three tables are built daily from `silver.prices` by `06_insights` and feed an insights dashboard. Figures below are for
+9 September – 30 November 2026 (83 days, 784 tracked apps).
+
+![Insights dashboard](docs/insights_dashboard.png)
+
+### Collection health
+
+782 of the 784 apps are fetched successfully on every run. The two that fail are the same two
+apps every day. On the 25th of September 54% of fetches failed during the response key change described above.
+At that day nothing is missing because I manually reran it the same day after fixing it. Runs started at irregular
+times while the collector ran on a laptop. Since the move to the cloud VM in they run at 12:00 UTC.
+
+### How sales run
+
+| Metric                                   | Value                           |
+| ---------------------------------------- | ------------------------------- |
+| Sales (consecutive days on discount)     | 1,195                           |
+| Apps discounted at least once            | 564 of 784 (72%)                |
+| Typical length                           | median 7 days, average 10       |
+| Most common lengths                      | 7 days (493), 14 (179), 21 (55) |
+| Most common depth                        | 75% (17.5% of sales)            |
+| Sales at 70% off or more                 | more than half                  |
+| Deepest discount seen                    | 95%                             |
+| Sales that changed depth midway          | 13                              |
+| Sales started on 2 October (Autumn Sale) | 399, a third of all sales       |
+
+Sales are usually scheduled in whole weeks with a vast majority of publishers participating in storewide events.
+The late-November sale arrived in two waves with
+83 sales starting on Tuesday 24 November and 20 more on Black Friday. Most sales stop at 90% or less. Only two titles went to the Steam cap, 2 Ubisoft games, Steep and Watch_Dogs 2 at 95%. The cheapest game shows the price floor too, which is $0.99 full price and a minimum of $0.49 discounted, the lowest price Steam allows.
+
+A sale in this data is a run of consecutive days with a discount using the latest successful
+observation per app and day.
+
+### Advertised vs real discounts
+
+Steam reports the price of a game's default purchase option, and some stores switch it to a pricier
+edition or bundle during a sale. The discount is then measured against a higher "original" price.
+`insights_discount_runs` compares each sale with the price on the last full-price day before it.
+
+| Game                              | Advertised | Real saving, best day | Real saving, worst day |
+| --------------------------------- | ---------- | --------------------- | ---------------------- |
+| Clair Obscur: Expedition 33 (Oct) | 20%        | 20%                   | **4%**                 |
+| Marvel's Midnight Suns (Oct)      | 85%        | 85%                   | 73%                    |
+| Marvel's Midnight Suns (Nov)      | 80%        | 73%                   | 73%                    |
+| METAL GEAR SOLID V                | 40%        | 10%                   | 10%                    |
+| Train Sim World add-on            | 70%        | 42%                   | 42%                    |
+| Golf With Your Friends            | 90%        | 67%                   | 67%                    |
+
+
+29 apps changed list price in the period. About 10 switched to another edition during a sale and
+back after it, 10 more switched during the late-November sale and 9 were real price changes,
+mostly cuts.
+
+### Price changes in a month
+
+In the 30 days to 30 November the tracked apps changed price 526 times. 503 of those (96%) were sales
+starting or ending, 18 were sales starting but with an edition switch, 4 were real cuts to the
+regular price and 1 was an edition switch in the middle of a sale. No app changed price more than
+three times.
 
 ## Setup
 
