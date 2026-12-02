@@ -2,9 +2,16 @@
 bundle:
   name: steam_pipeline
 
+include:
+  - resources/*.yml
+
 variables:
   alert_email:
     description: Email address for failure and slow runs
+  warehouse_id:
+    description: SQL warehouse the dashboard's queries run on
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
 
 resources:
   jobs:
@@ -48,6 +55,13 @@ resources:
             - task_key: silver_prices
           notebook_task:
             notebook_path: ./05_gold_price_history.py
+          max_retries: 1
+          min_retry_interval_millis: 300000
+        - task_key: insights
+          depends_on:
+            - task_key: silver_prices
+          notebook_task:
+            notebook_path: ./06_insights.py
           max_retries: 1
           min_retry_interval_millis: 300000
 

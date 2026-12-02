@@ -1,0 +1,7 @@
+resources:
+  dashboards:
+    insights:
+      display_name: "Insights"
+      file_path: ../dashboards/insights.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: true
