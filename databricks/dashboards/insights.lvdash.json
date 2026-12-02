@@ -1,0 +1,478 @@
+{
+  "datasets": [
+    {
+      "displayName": "collection_health",
+      "name": "f10979be",
+      "queryLines": [
+        "--Collection health via 7 day average and successful collection rate\r\n",
+        "SELECT run_at, success_share, prev7_avg_share, below_baseline\r\n",
+        "FROM steam.gold.insights_collection_runs\r\n"
+      ]
+    },
+    {
+      "displayName": "sales_started",
+      "name": "9585753e",
+      "queryLines": [
+        "-- Number of sales per day\r\n",
+        "SELECT start_day, count(*) AS sales_started\r\n",
+        "FROM steam.gold.insights_discount_runs\r\n",
+        "WHERE NOT started_before_series\r\n",
+        "GROUP BY start_day"
+      ]
+    },
+    {
+      "displayName": "discount_depth",
+      "name": "9a636685",
+      "queryLines": [
+        "-- Most frequent ranges of discounts in sales\n",
+        "SELECT\n",
+        "  concat(cast(floor(max_discount / 10) * 10 AS STRING), '-',\n",
+        "         cast(floor(max_discount / 10) * 10 + 9 AS STRING)) AS discount_range,\n",
+        "  count(*)                                                         AS sales\n",
+        "FROM steam.gold.insights_discount_runs\n",
+        "GROUP BY floor(max_discount / 10)\n",
+        "ORDER BY sales DESC\n",
+        "LIMIT 5"
+      ]
+    },
+    {
+      "displayName": "sale_length",
+      "name": "f6368eb8",
+      "queryLines": [
+        "-- Top 5 most frequent sale length durations for sales with start and end\r\n",
+        "SELECT\r\n",
+        "  concat(cast(length_days AS STRING)) AS sale_length,\r\n",
+        "  count(*)                                     AS sales\r\n",
+        "FROM steam.gold.insights_discount_runs\r\n",
+        "WHERE NOT started_before_series AND NOT still_running\r\n",
+        "GROUP BY length_days\r\n",
+        "ORDER BY sales DESC\r\n",
+        "LIMIT 5"
+      ]
+    },
+    {
+      "displayName": "advertised_vs_real",
+      "name": "c45ef4ff",
+      "queryLines": [
+        "-- Sometimes companies package switch to a pricier package and then discount\r\n",
+        "SELECT app_name, start_day, end_day,\r\n",
+        "       max_discount AS advertised_pct, real_discount_best_pct, real_discount_worst_pct,\r\n",
+        "       price_before_sale, lowest_sale_price, highest_sale_price\r\n",
+        "FROM steam.gold.insights_discount_runs\r\n",
+        "WHERE list_price_switched\r\n",
+        "ORDER BY max_discount - real_discount_worst_pct DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "displayName": "Insights",
+      "layout": [
+        {
+          "position": {
+            "height": 6,
+            "width": 6,
+            "x": 0,
+            "y": 0
+          },
+          "widget": {
+            "name": "collection-health-rates",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f10979be",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "DATE_TRUNC(\"DAY\", `run_at`)",
+                      "name": "daily(run_at)"
+                    },
+                    {
+                      "expression": "`success_share`",
+                      "name": "success_share"
+                    },
+                    {
+                      "expression": "`prev7_avg_share`",
+                      "name": "prev7_avg_share"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "label": {
+                  "show": false
+                },
+                "x": {
+                  "axis": {
+                    "hideGrid": true,
+                    "hideTitle": true
+                  },
+                  "displayName": " ",
+                  "fieldName": "daily(run_at)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "axis": {
+                    "hideGrid": false,
+                    "hideTitle": true
+                  },
+                  "fields": [
+                    {
+                      "displayName": "Success rate",
+                      "fieldName": "success_share"
+                    },
+                    {
+                      "displayName": "past 7 day avg",
+                      "fieldName": "prev7_avg_share"
+                    }
+                  ],
+                  "format": {
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-percent"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "fields": [],
+                  "value": "<span style=\"text-align:center;display:block\"><span style=\"font-size:18px\">Collection Health</span></span>"
+                }
+              },
+              "mark": {
+                "lineShape": "smooth",
+                "size": 0
+              },
+              "version": 3,
+              "widgetType": "line"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 6,
+            "x": 6,
+            "y": 0
+          },
+          "widget": {
+            "name": "weekly-number-of-sales",
+            "queries": [
+              {
+                "name": "combo_primary_1",
+                "query": {
+                  "datasetName": "9585753e",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "DATE_TRUNC(\"WEEK\", `start_day`)",
+                      "name": "weekly(start_day)"
+                    },
+                    {
+                      "expression": "SUM(`sales_started`)",
+                      "name": "sum(sales_started)"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "combo_primary_2",
+                "query": {
+                  "datasetName": "9585753e",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "DATE_TRUNC(\"WEEK\", `start_day`)",
+                      "name": "weekly(start_day)"
+                    },
+                    {
+                      "expression": "SUM(`sales_started`)",
+                      "name": "sum(sales_started)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "encodings": {
+                "x": {
+                  "axis": {
+                    "hideLabels": false,
+                    "hideTitle": true
+                  },
+                  "fieldName": "weekly(start_day)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "axis": {
+                    "hideGrid": true,
+                    "hideLabels": false,
+                    "hideTitle": true
+                  },
+                  "layers": [
+                    {
+                      "encodings": {
+                        "color": {
+                          "legend": {
+                            "hide": true
+                          }
+                        },
+                        "label": {
+                          "show": false
+                        },
+                        "value": {
+                          "fields": [
+                            {
+                              "fieldName": "sum(sales_started)"
+                            }
+                          ]
+                        }
+                      },
+                      "mark": {
+                        "colors": [
+                          "#2693B4"
+                        ]
+                      },
+                      "queryName": "combo_primary_1",
+                      "visual": "bar"
+                    },
+                    {
+                      "encodings": {
+                        "color": {
+                          "legend": {
+                            "hide": true
+                          }
+                        },
+                        "value": {
+                          "fields": [
+                            {
+                              "fieldName": "sum(sales_started)"
+                            }
+                          ]
+                        }
+                      },
+                      "mark": {
+                        "lineShape": "smooth",
+                        "marker": {
+                          "shape": "circle"
+                        }
+                      },
+                      "queryName": "combo_primary_2",
+                      "visual": "line"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "fields": [],
+                  "value": "<span style=\"text-align:center;display:block\"><span style=\"font-size:18px\">Sales Started per Week</span></span>"
+                }
+              },
+              "version": 2,
+              "widgetType": "combo"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 6,
+            "x": 0,
+            "y": 6
+          },
+          "widget": {
+            "name": "f6364082",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9a636685",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`sales`",
+                      "name": "sales"
+                    },
+                    {
+                      "expression": "`discount_range`",
+                      "name": "discount_range"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`discount_range` ILIKE `discount_range` OR TRUE"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "x": {
+                  "axis": {
+                    "hideGrid": false,
+                    "hideTitle": true
+                  },
+                  "displayName": "Number of Sales",
+                  "fieldName": "sales",
+                  "format": {
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "places": 2,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "axis": {
+                    "hideLabels": false,
+                    "hideTitle": false,
+                    "labelAngle": 45,
+                    "title": "Discount Range (%)"
+                  },
+                  "displayName": "Max Discount (%)",
+                  "fieldName": "discount_range",
+                  "scale": {
+                    "sort": {
+                      "by": "x-reversed"
+                    },
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "fields": [],
+                  "value": "<span style=\"text-align:center;display:block\"><span style=\"font-size:18px\">Top 5 Discount Percent Ranges by Sales Count</span></span>"
+                }
+              },
+              "mark": {
+                "colors": [
+                  "#2693B4"
+                ]
+              },
+              "version": 3,
+              "widgetType": "bar"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 6,
+            "x": 6,
+            "y": 6
+          },
+          "widget": {
+            "name": "top-5-sale-length-durations-by-sales-count",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f6368eb8",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`sales`",
+                      "name": "sales"
+                    },
+                    {
+                      "expression": "`sale_length`",
+                      "name": "sale_length"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`sale_length` IN (`sale_length`) OR TRUE"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "x": {
+                  "axis": {
+                    "hideGrid": false,
+                    "hideLabels": false,
+                    "hideTitle": true
+                  },
+                  "fieldName": "sales",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "displayName": "Days",
+                  "fieldName": "sale_length",
+                  "scale": {
+                    "sort": {
+                      "by": "x-reversed"
+                    },
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "fields": [],
+                  "value": "<span style=\"text-align:center;display:block;\"><span style=\"font-size: 18px;\">Top 5 Sale Length Durations by Sales Count</span></span>"
+                }
+              },
+              "mark": {
+                "colors": [
+                  "#2693B4"
+                ],
+                "lineShape": "smooth"
+              },
+              "version": 3,
+              "widgetType": "bar"
+            }
+          }
+        }
+      ],
+      "layoutVersion": "GRID_V1",
+      "name": "8c3c4c0f",
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ],
+  "uiSettings": {
+    "applyModeEnabled": false,
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    }
+  }
+}

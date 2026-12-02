@@ -20,6 +20,7 @@ steam/.user.yml
 
 #databricks
 .databricks/
+!*/dashboards/*.lvdash.json
 
 #terraform
 .terraform/
