@@ -1,0 +1,13 @@
+resources:
+  pipelines:
+    steam_prices_sdp:
+      name: steam-prices-sdp
+      catalog: steam
+      schema: ${var.sdp_schema}
+      serverless: true
+      root_path: ../sdp
+      libraries:
+        - glob:
+            include: ../sdp/transformations/**
+      lifecycle:
+        prevent_destroy: true
