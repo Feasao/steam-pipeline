@@ -12,6 +12,9 @@ variables:
     description: SQL warehouse the dashboard's queries run on
     lookup:
       warehouse: "Serverless Starter Warehouse"
+  sdp_schema:
+    description: Schema for the declarative pipeline
+    default: sdp_dev
 
 resources:
   jobs:
@@ -64,13 +67,17 @@ resources:
             notebook_path: ./06_insights.py
           max_retries: 1
           min_retry_interval_millis: 300000
-
+        - task_key: sdp_prices
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.steam_prices_sdp.id}
 targets:
   dev:
     mode: development
     default: true
   prod:
     mode: production
+    variables:
+      sdp_schema: sdp
     workspace:
       # Explicit deploy location is required in prod
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
